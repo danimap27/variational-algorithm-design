@@ -1,20 +1,26 @@
-# Ansatze y Formas Variacionales en Algoritmos Cuánticos
+# Tema 3: Ansätze y Formas Variacionales
+
+[Anterior: Tema 2 - Estados de Referencia](../EstadosReferencia/estadosReferencia.md) | [Volver al índice](../README.md) | [Siguiente: Tema 4 - Funciones de Costo](../FuncionesDeCosto/funcionesDeCosto.md)
 
 ## Introducción
 
-En el núcleo de los algoritmos variacionales se encuentra la idea de analizar las diferencias entre estados, que están relacionadas a través de una mapeo parametrizable y bien definido (por ejemplo, continuo, diferenciable) desde un conjunto de parámetros o variables. Este enfoque permite explorar una colección de estados parametrizados en un algoritmo variacional.
+El principio central de los algoritmos variacionales consiste en explorar una familia continua y diferenciable de estados cuánticos parametrizados $|\psi(\vec{\theta})\rangle$. La **forma variacional** $U_V(\vec{\theta})$ define esa familia de transformaciones parametrizadas, y al aplicarla sobre el estado de referencia $|\rho\rangle = U_R |0\rangle$ se obtiene el **ansatz** completo del algoritmo.
 
-Primero, exploraremos cómo construir circuitos parametrizados y usarlos para definir una forma variacional que representa una colección de estados parametrizados. Esta forma variacional se aplica al estado de referencia para crear el ansatz de nuestro algoritmo. Luego, analizaremos cómo equilibrar la velocidad y precisión en este espacio de búsqueda.
+<div align="center">
+<img src="src/ansatz-workflow.svg" width="85%" alt="Flujo de diseño de ansätze heurísticos y específicos de problema">
+</div>
 
-## Flujo de Trabajo del Ansatz
+*Figura 1. Diseño del ansatz: circuitos heurísticos frente a circuitos específicos de problema.*
 
-### Circuitos Cuánticos Parametrizados
+---
 
-Los algoritmos variacionales operan explorando y comparando un rango de estados cuánticos, que dependen de un conjunto finito de parámetros $\theta$. Estos estados pueden prepararse mediante un circuito cuántico parametrizado, en el que las puertas son definidas con parámetros ajustables.
+## 1. Circuitos cuánticos parametrizados
 
-Un circuito parametrizado permite realizar ajustes sin necesidad de especificar ángulos concretos desde el principio, proporcionando flexibilidad en la construcción de estados cuánticos durante la optimización del algoritmo.
+Un circuito parametrizado utiliza objetos `Parameter` como símbolos sin valor numérico fijo. Esto permite construir la estructura del circuito una sola vez y enlazar diferentes ángulos $\vec{\theta}$ en cada iteración del optimizador mediante `assign_parameters`:
+
 ```python
-from qiskit.circuit import QuantumCircuit, Parameter
+from math import pi
+from qiskit.circuit import Parameter, QuantumCircuit
 
 theta = Parameter("θ")
 
@@ -22,58 +28,49 @@ qc = QuantumCircuit(3)
 qc.rx(theta, 0)
 qc.cx(0, 1)
 qc.x(2)
-
 qc.draw("mpl")
-```
-```python
-from math import pi
 
+# Enlazar distintos valores concretos al parámetro θ
 angle_list = [pi / 3, pi / 2]
 circuits = [qc.assign_parameters({theta: angle}) for angle in angle_list]
 
 for circuit in circuits:
-    display(circuit.draw("mpl"))
+    circuit.draw("mpl")
 ```
 
-### Forma Variacional y Ansatz
+---
 
-Para optimizar de un estado de referencia $| \rho \rangle$ a un estado objetivo $| \psi(\theta) \rangle$, se necesita definir una forma variacional $U_V(\theta)$, que representa una colección de estados parametrizados que explora nuestro algoritmo variacional. 
+## 2. Forma variacional, ansatz y maldición de la dimensionalidad
 
-El estado parametrizado depende tanto del estado de referencia $| \rho \rangle$, que no depende de ningún parámetro, como de la forma variacional $U_V(\theta)$, que sí depende de parámetros. La combinación de ambos se denomina ansatz: $U_A(\theta) := U_V(\theta) U_R$.
+La preparación del estado variacional combina el operador fijo $U_R$ y la forma variacional parametrizada $U_V(\vec{\theta})$:
 
-## Limitaciones y Dimensionalidad
+$$|0\rangle \xrightarrow{U_R} |\rho\rangle \xrightarrow{U_V(\vec{\theta})} U_A(\vec{\theta})|0\rangle = U_V(\vec{\theta})U_R|0\rangle = |\psi(\vec{\theta})\rangle$$
 
-La construcción de un ansatz efectivo enfrenta un desafío importante: la dimensionalidad. Un sistema de $n$ -qubits tiene un gran número de estados distintos en su espacio de configuración, con una dimensionalidad de $D = 2^{2n}$. La complejidad de los algoritmos de búsqueda aumenta exponencialmente con esta dimensionalidad, conocida como la "maldición de la dimensionalidad".
+donde el ansatz queda definido como $U_A(\vec{\theta}) := U_V(\vec{\theta}) U_R$.
 
-Para contrarrestar esta limitación, es común imponer restricciones en la forma variacional para que solo los estados más relevantes sean explorados. El desarrollo de ansatzes truncados y eficientes es un área activa de investigación.
+Al diseñar $U_V(\vec{\theta})$ surge el problema de la **dimensionalidad**: un registro de $n$ qubits abarca un espacio de configuraciones unitarias con $D = 2^{2n}$ grados de libertad reales. Explorar todo ese espacio exige un número exponencial de parámetros y puertas (**maldición de la dimensionalidad**). Por esta razón, en la práctica se diseñan ansätze restringidos que concentran la búsqueda en un subespacio manejable.
 
-## Ansatze Heurísticos y Compromisos
+---
 
-En ausencia de información específica del problema que permita restringir la dimensionalidad, se puede intentar con una familia arbitraria de circuitos parametrizados que tengan menos de $2^{2n}$ parámetros. No obstante, esto implica algunos compromisos:
+## 3. Ansätze heurísticos y compromisos
 
-1. **Velocidad**: Al reducir el espacio de búsqueda, el algoritmo puede ejecutarse más rápidamente.
-2. **Precisión**: Al reducir el espacio, se corre el riesgo de excluir la solución real del problema, lo que puede conducir a soluciones subóptimas.
-3. **Ruido**: Circuitos más profundos son afectados por ruido, por lo que se requiere experimentar con la conectividad, las puertas y la fidelidad de las puertas del ansatz.
+Cuando no se dispone de simetrías o estructura del problema para acotar el espacio de búsqueda, se recurre a circuitos heurísticos con un número polinómico de parámetros ($\ll 2^{2n}$), asumiendo tres compromisos simultáneos:
 
-Existe un compromiso fundamental entre calidad y velocidad: cuanto más parámetros se utilicen, mayor es la probabilidad de encontrar un resultado preciso, pero mayor será el tiempo de ejecución del algoritmo.
+1. **Velocidad:** menos parámetros reducen las evaluaciones necesarias en cada iteración.
+2. **Precisión (expresividad):** restringir demasiado el espacio puede dejar fuera el estado solución exacto.
+3. **Ruido en hardware:** circuitos más profundos acumulan más errores de puertas y decoherencia, por lo que conviene alinear la conectividad del ansatz con la topología del procesador.
 
-## Circuitos N-local
+### 3.1. Circuitos `NLocal`
 
-Uno de los ejemplos más utilizados de ansatzes heurísticos son los circuitos N-local. Algunas de sus características son:
+Los circuitos **N-local** alternan capas de rotación y capas de entrelazamiento compuestas por puertas que actúan sobre un máximo de $N$ qubits ($N < n$):
 
-- **Implementación Eficiente**: Los ansatzes N-local suelen componerse de puertas locales simples, lo que facilita su implementación eficiente en un ordenador cuántico.
-- **Correlación entre Qubits**: Los ansatzes N-local pueden capturar correlaciones importantes entre los qubits de un sistema cuántico, incluso con un número reducido de puertas.
+* **Implementación eficiente:** emplean puertas locales sencillas que se compilan con menor sobrecarga en hardware real.
+* **Captura de correlaciones:** incluso con pocas repeticiones (`reps`) generan entrelazamiento útil entre qubits.
+* **Estructura:** cada repetición combina un bloque de rotaciones (como `RX`, `RY`, `RZ` o `CRZ`) y un bloque de entrelazamiento (como `CX`, `CZ` o `CCX`), pudiendo añadir una capa final de rotación. Al menos uno de los bloques debe contener parámetros ajustables.
 
-Estos circuitos constan de capas de rotación y entrelazamiento que se alternan repetidamente, y se diseñan de la siguiente manera:
-
-1. Cada capa tiene puertas de tamaño como máximo $N$, donde $N$ es menor que el número de qubits.
-2. Las capas de rotación utilizan operaciones de rotación estándar, como $RX$ o $CRZ$.
-3. Las capas de entrelazamiento pueden incluir puertas Toffoli o $CX$ con una estrategia de entrelazamiento.
-4. Opcionalmente, se agrega una capa extra de rotación al final del circuito.
-   
 ```python
-from qiskit.circuit.library import NLocal, CCXGate, CRZGate, RXGate
 from qiskit.circuit import Parameter
+from qiskit.circuit.library import CCXGate, CRZGate, NLocal, RXGate
 
 theta = Parameter("θ")
 ansatz = NLocal(
@@ -87,9 +84,11 @@ ansatz = NLocal(
 ansatz.decompose().draw("mpl")
 ```
 
-## TwoLocal
+Como la puerta mayor del ejemplo es la puerta Toffoli (`CCX`, de 3 qubits), el circuito resultante es **3-local**.
 
-Los circuitos 2-local, o "TwoLocal", son un tipo común de circuito N-local, que suelen utilizar puertas de rotación de un solo qubit y puertas de entrelazamiento de 2-qubits, como las puertas $CNOT$. Estos circuitos se construyen con una distribución de entrelazamiento, donde cada qubit está entrelazado con el siguiente en una configuración lineal.
+### 3.2. Circuitos `TwoLocal`
+
+El caso más extendido son los circuitos **2-local**, formados por rotaciones de 1 qubit y puertas de entrelazamiento de 2 qubits (`cx`, `cz`). Permiten pasar las puertas directamente como cadenas de texto y elegir estrategias de entrelazamiento predefinidas (`"linear"`, `"circular"`, `"full"`, `"pairwise"`):
 
 ```python
 from qiskit.circuit.library import TwoLocal
@@ -104,24 +103,27 @@ ansatz = TwoLocal(
 )
 ansatz.decompose().draw("mpl")
 ```
-## EfficientSU2
 
-El circuito **EfficientSU2** es un circuito eficiente en hardware que consiste en capas de operaciones de un solo qubit que abarcan SU(2) y entrelazamientos $CX$. Este patrón heurístico puede utilizarse para preparar funciones de onda de prueba en algoritmos cuánticos variacionales o como un circuito de clasificación en aprendizaje automático cuántico.
+### 3.3. `efficient_su2`
+
+`efficient_su2` es un ansatz eficiente en hardware que combina capas de rotaciones de 1 qubit capaces de cubrir $SU(2)$ con capas de entrelazamiento `CX`. Se emplea con frecuencia tanto en VQE (estados de prueba en química o física) como en circuitos clasificadores de QML:
 
 ```python
-from qiskit.circuit.library import EfficientSU2
+from qiskit.circuit.library import efficient_su2
 
-ansatz = EfficientSU2(4, su2_gates=["rx", "y"], entanglement="linear", reps=1)
+ansatz = efficient_su2(4, su2_gates=["rx", "y"], entanglement="linear", reps=1)
 ansatz.decompose().draw("mpl")
 ```
 
-## Ansatze Específicos de Problemas
+---
 
-Los ansatzes heurísticos y eficientes en hardware permiten resolver un problema de manera general, pero al emplear conocimiento específico del problema, se puede restringir el espacio de búsqueda del circuito a un tipo específico de ansatz, acelerando el proceso de búsqueda sin perder precisión.
+## 4. Ansätze específicos de problema
 
-### Ejemplo de Optimización: Max-Cut
+Incorporar conocimiento del dominio permite diseñar ansätze que permanecen dentro del subespacio relevante del problema, acelerando la optimización sin sacrificar precisión.
 
-En un problema de max-cut, se quiere particionar los nodos de un grafo de manera que maximice el número de aristas entre nodos en diferentes grupos. Para resolver este problema con el algoritmo QAOA, se requiere un hamiltoniano de Pauli que codifique el costo, de manera que el valor mínimo de expectativa del operador corresponda al máximo número de aristas entre nodos de grupos diferentes.
+### 4.1. Optimización combinatoria: Max-Cut y `QAOAAnsatz`
+
+En el problema **Max-Cut** buscamos particionar los nodos de un grafo no dirigido $G = (V, E)$ en dos grupos maximizando el número de aristas que cruzan entre ambos grupos.
 
 ```python
 import rustworkx as rx
@@ -130,51 +132,76 @@ from rustworkx.visualization import mpl_draw
 n = 4
 G = rx.PyGraph()
 G.add_nodes_from(range(n))
-# The edge syntax is (start, end, weight)
+# Cada tupla representa (nodo_origen, nodo_destino, peso)
 edges = [(0, 1, 1.0), (0, 2, 1.0), (0, 3, 1.0), (1, 2, 1.0), (2, 3, 1.0)]
 G.add_edges_from(edges)
 
-mpl_draw(G, pos=rx.shell_layout(G), with_labels=True, edge_labels=str, node_color="#1192E8")
+mpl_draw(
+    G,
+    pos=rx.shell_layout(G),
+    with_labels=True,
+    edge_labels=str,
+    node_color="#1192E8",
+)
 ```
 
-Por ejemplo, el operador para un grafo de 4 nodos podría ser una combinación lineal de términos con operadores Z en nodos conectados por una arista:
+Para resolverlo con QAOA codificamos cada arista $(i, j)$ mediante un término $Z_i Z_j$ (recordando que en Qiskit el qubit 0 ocupa la posición más a la derecha):
 
-$ZZII + IZZI + ZIIZ + IZIZ + IIZZ$
+$$\hat{H} = ZZII + IZZI + ZIIZ + IZIZ + IIZZ$$
 
-Con este operador, el ansatz para el algoritmo QAOA puede construirse utilizando el circuito **QAOAAnsatz**.
+El circuito `QAOAAnsatz` alterna automáticamente evoluciones bajo el operador de costo $\exp(-i\gamma_k \hat{H})$ y el operador mezclador $\exp(-i\beta_k \sum_j X_j)$ durante `reps` capas:
 
-```pyton
-# Pre-defined ansatz circuit, operator class and visualization tools
+```python
 from qiskit.circuit.library import QAOAAnsatz
 from qiskit.quantum_info import SparsePauliOp
 
-# Problem to Hamiltonian operator
-hamiltonian = SparsePauliOp.from_list([("ZZII", 1), ("IZZI", 1), ("ZIIZ", 1), ("IZIZ", 1), ("IIZZ", 1)])
-# QAOA ansatz circuit
+# Hamiltoniano de coste de Max-Cut para el grafo de 4 nodos
+hamiltonian = SparsePauliOp.from_list(
+    [("ZZII", 1), ("IZZI", 1), ("ZIIZ", 1), ("IZIZ", 1), ("IIZZ", 1)]
+)
+
+# Ansatz QAOA de 2 capas (4 parámetros: 2 gamma y 2 beta)
 ansatz = QAOAAnsatz(hamiltonian, reps=2)
-# Draw
+
+# Descomposición en puertas básicas (reps=3) o vista de bloques QAOA (reps=2)
 ansatz.decompose(reps=3).draw("mpl")
+ansatz.decompose(reps=2).draw("mpl")
 ```
 
-## Quantum Machine Learning
+### 4.2. Aprendizaje automático cuántico (QML)
 
-En machine learning, una aplicación común es la clasificación de datos en dos o más categorías. Esto implica codificar un punto de datos en un mapa de características que transforma vectores de características clásicas en el espacio de Hilbert cuántico. La construcción de mapas de características cuánticos basados en circuitos cuánticos parametrizados difíciles de simular clásicamente es un paso importante hacia una posible ventaja sobre los enfoques clásicos de machine learning, y constituye un área activa de investigación.
-
-El **ZZFeatureMap** puede utilizarse para crear un circuito parametrizado. Podemos pasar los puntos de datos al mapa de características ($x$) y una forma variacional separada para introducir los pesos como parámetros ($θ$).
+En clasificación cuántica se compone un **mapa de características** (que recibe el vector de datos $\vec{x}$, actuando como estado de referencia) con una **forma variacional** (que introduce los pesos entrenables $\vec{\theta}$):
 
 ```python
-from qiskit.circuit.library import ZZFeatureMap, TwoLocal
+from qiskit.circuit.library import TwoLocal, zz_feature_map
 
 data = [0.1, 0.2]
 
-zz_feature_map_reference = ZZFeatureMap(feature_dimension=2, reps=2)
+# Mapa de características con los datos asignados
+zz_feature_map_reference = zz_feature_map(feature_dimension=2, reps=2)
 zz_feature_map_reference = zz_feature_map_reference.assign_parameters(data)
 
+# Forma variacional parametrizada
 variation_form = TwoLocal(2, ["ry", "rz"], "cz", reps=2)
+
+# Ansatz completo de un VQC
 vqc_ansatz = zz_feature_map_reference.compose(variation_form)
 vqc_ansatz.decompose().draw("mpl")
 ```
 
+---
 
+## Esquema del circuito hasta esta etapa
 
+Con el operador de referencia $U_R$ y la forma variacional $U_V(\vec{\theta})$ enlazados, el circuito queda listo para añadir la etapa de medición y función de costo:
 
+<div align="center">
+<img src="src/ansatz-circuit.svg" width="65%" alt="Circuito del ansatz combinando estado de referencia y forma variacional">
+</div>
+
+*Figura 2. Circuito variacional compuesto por el estado de referencia $U_R$ seguido de la forma variacional $U_V(\vec{\theta})$.*
+
+### Referencias
+
+* IBM Quantum Learning: [Variational Algorithm Design - Ansätze and variational forms](https://quantum.cloud.ibm.com/learning/en/courses/variational-algorithm-design/ansaetze-and-variational-forms)
+* Documentación de Qiskit: [Circuit Library (`NLocal`, `TwoLocal`, `efficient_su2`, `QAOAAnsatz`)](https://quantum.cloud.ibm.com/docs/api/qiskit/circuit_library)

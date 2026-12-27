@@ -1,48 +1,69 @@
-# Estados de Referencia en Algoritmos Variacionales
+# Tema 2: Estados de Referencia en Algoritmos Variacionales
+
+[Anterior: Tema 1 - Algoritmos Variacionales](../AlgoritmosVariacionales/algoritmosVariacionales.md) | [Volver al índice](../README.md) | [Siguiente: Tema 3 - Ansätze y Formas Variacionales](../AnsatzeyFormasVariacionales/ansatzeyFormasVariacionales.md)
 
 ## Introducción
-Los **estados de referencia** son configuraciones iniciales específicas en algoritmos variacionales cuánticos que ayudan a que la optimización converja más rápido. Estos estados se preparan aplicando operadores unitarios no parametrizados y permiten que el sistema comience en una configuración inicial más informativa, acercando el sistema a una solución óptima.
 
-## 1. Estado de Referencia Predeterminado
-El **estado predeterminado** es la configuración inicial más simple en un sistema cuántico, en la que todos los qubits están en el estado base $|0\rangle^{\otimes n}$, es decir, en estado $|0\rangle$.
+Los **estados de referencia** son configuraciones iniciales fijas (no parametrizadas) preparadas al inicio de un algoritmo variacional mediante un operador unitario $U_R$, tal que $|\rho\rangle = U_R |0\rangle^{\otimes n}$. Partir de un estado de referencia informado o cercano a la solución reduce el número de iteraciones necesarias para que el optimizador converja.
 
-- **Definición**: El estado se representa como $|\rho\rangle = U_R |0\rangle$, donde $U_R$ es el operador identidad.
-- **Implementación**: No requiere compuertas adicionales; simplemente se utiliza el estado base del circuito cuántico.
+<div align="center">
+<img src="src/reference-workflow.svg" width="80%" alt="Tipos de estados de referencia en algoritmos variacionales">
+</div>
 
-Este tipo de estado es útil en situaciones donde no se tiene una idea clara del estado óptimo y permite que los algoritmos prueben configuraciones desde una base neutral.
+*Figura 1. Categorías de estados de referencia: predeterminado, clásico, cuántico y específico de aplicación.*
 
+---
 
-## 2. Estado de Referencia Clásico
-El **estado de referencia clásico** es un estado inicial en una configuración específica clásica, por ejemplo, $|001\rangle$. Este tipo de estado es útil cuando se conoce una configuración cercana a la solución y se desea comenzar en un estado que simplifique la optimización.
+## 1. Estado de referencia predeterminado
+
+El **estado predeterminado** es la inicialización más directa de un registro de $n$ qubits: todos los qubits en el estado base $|0\rangle^{\otimes n}$.
+
+* **Definición:** $|\rho\rangle = U_R |0\rangle^{\otimes n}$ con $U_R = I$ (operador identidad).
+* **Implementación:** no requiere puertas adicionales al comienzo del circuito.
+
+Es la opción habitual cuando no se dispone de conocimiento previo sobre la solución óptima y se prefiere un punto de partida neutral.
+
+---
+
+## 2. Estado de referencia clásico
+
+Un **estado de referencia clásico** prepara un estado específico de la base computacional distinto de $|0\rangle^{\otimes n}$ utilizando únicamente puertas de inversión `X`. Resulta útil cuando se conoce una solución clásica aproximada (por ejemplo, el estado de Hartree-Fock en química cuántica).
+
+### Ejemplo: Estado $|001\rangle$
+
+Siguiendo la convención *little-endian* de Qiskit (el qubit 0 es el bit menos significativo, situado más a la derecha), el estado $|001\rangle$ se prepara aplicando $X_0$ sobre $|000\rangle$:
+
+$$|\rho\rangle = X_0 |000\rangle = |001\rangle$$
+
 ```python
 from qiskit import QuantumCircuit
 
+# Preparación del estado clásico |001> en 3 qubits
 qc = QuantumCircuit(3)
 qc.x(0)
 
 qc.draw("mpl")
 ```
-### Ejemplo: Estado $|001\rangle$
-Para un sistema de 3 qubits, el estado $|001\rangle$ se obtiene aplicando una compuerta que cambia el primer qubit a $|1\rangle$ mientras los otros dos permanecen en $|0\rangle$.
 
-- **Expresión matemática**: Se representa como $|\rho\rangle = X_0 |000\rangle = |001\rangle$, donde $X_0$ es una operación que solo actúa en el primer qubit.
+---
 
-Este método es ventajoso cuando se tiene una configuración inicial que puede ayudar a simplificar el problema o que se aproxima al estado óptimo.
+## 3. Estado de referencia cuántico
 
-## 3. Estado de Referencia Cuántico
-Un **estado de referencia cuántico** permite inicializar el sistema en un estado más complejo, introduciendo superposición y/o entrelazamiento. Estos estados permiten explorar configuraciones ricas en información desde el inicio, lo que puede facilitar la convergencia en menos iteraciones.
+Un **estado de referencia cuántico** incorpora **superposición** y/o **entrelazamiento** desde el primer paso del circuito, permitiendo iniciar la exploración en regiones no clásicas del espacio de Hilbert.
 
 ### Ejemplo: Estado $\frac{1}{\sqrt{2}}(|100\rangle + |111\rangle)$
-Para crear un estado como $\frac{1}{\sqrt{2}}(|100\rangle + |111\rangle)$ en un sistema de 3 qubits, se utiliza una serie de operaciones cuánticas:
 
-1. Se aplica una superposición en el primer qubit.
-2. Luego, se introduce entrelazamiento entre el primer y segundo qubit.
-3. Finalmente, se ajusta el tercer qubit para obtener la configuración deseada.
+Para prepararlo desde $|000\rangle$ aplicamos:
 
-- **Expresión matemática**: Este estado se representa como $|\rho\rangle = X_2 \cdot \text{CNOT}_{01} \cdot H_0 |000\rangle = \frac{1}{\sqrt{2}}(|100\rangle + |111\rangle)$.
+1. Hadamard sobre el qubit 0 ($H_0$) para generar superposición.
+2. Puerta `CX` controlada en el qubit 0 y objetivo en el qubit 1 ($\text{CNOT}_{01}$) para entrelazarlos.
+3. Puerta `X` sobre el qubit 2 ($X_2$) para fijar el bit más significativo en 1.
 
-Este tipo de estado es útil en problemas que se benefician de configuraciones de probabilidad más complejas o de patrones específicos de superposición y entrelazamiento.
+$$|\rho\rangle = X_2 \, \text{CNOT}_{01} \, H_0 |000\rangle = \frac{1}{\sqrt{2}}(|100\rangle + |111\rangle)$$
+
 ```python
+from qiskit import QuantumCircuit
+
 qc = QuantumCircuit(3)
 qc.h(0)
 qc.cx(0, 1)
@@ -50,28 +71,67 @@ qc.x(2)
 
 qc.draw("mpl")
 ```
-## 4. Estado de Referencia Específico para Aplicaciones
-Un estado de referencia específico para aplicaciones es un estado personalizado para un propósito particular, como en **aprendizaje automático cuántico** (Quantum Machine Learning, QML). En QML, un **mapa de características** (*feature map*) se utiliza para codificar los datos en un estado cuántico. Estos estados permiten que cada valor de un conjunto de datos esté representado en el sistema cuántico desde el inicio, optimizando la convergencia del algoritmo.
 
-### Ejemplo: ZZFeatureMap
-El ZZFeatureMap es un tipo de mapa de características que codifica la información de entrada en el estado cuántico mediante entrelazamiento y superposición, ideal para representar datos de entrenamiento. Supongamos que se tienen datos de entrada que representan características numéricas y que se quiere mapear en el estado cuántico mediante un estado de referencia ajustado.
+---
 
-Este enfoque permite incorporar los datos directamente en el circuito cuántico, lo cual es esencial en aplicaciones de **clasificación cuántica**, donde los datos son representados mediante un *feature map* que optimiza la precisión y convergencia del modelo.
+## 4. Estados de referencia con circuitos plantilla
+
+También es posible construir un estado de referencia a partir de circuitos parametrizados de la biblioteca de Qiskit (como `TwoLocal` o `n_local`), siempre que sus parámetros se **fijen previamente** con `assign_parameters()`. Una vez enlazados los ángulos, el circuito deja de tener variables libres y actúa como un operador de referencia fijo $U_R$.
+
 ```python
-from qiskit.circuit.library import ZZFeatureMap
+from math import pi
+from qiskit.circuit.library import TwoLocal
+
+# Definir plantilla 2-local de 2 qubits y fijar sus 4 ángulos
+reference_circuit = TwoLocal(2, "rx", "cz", entanglement="linear", reps=1)
+theta_list = [pi / 2, pi / 3, pi / 3, pi / 2]
+
+reference_circuit = reference_circuit.assign_parameters(theta_list)
+reference_circuit.decompose().draw("mpl")
+```
+
+---
+
+## 5. Estados de referencia específicos para aplicaciones
+
+En dominios concretos, el estado de referencia codifica la propia estructura del problema o los datos de entrada.
+
+### Aprendizaje automático cuántico (QML)
+
+En un Clasificador Cuántico Variacional (VQC), cada muestra clásica $\vec{x}$ del conjunto de datos se codifica en el circuito mediante un **mapa de características** (*feature map*). Una vez asignado el vector de entrada $\vec{x}$ al circuito, el *feature map* actúa como el estado de referencia sobre el que operará posteriormente la forma variacional entrenable.
+
+Con `zz_feature_map` de Qiskit 2.x:
+
+```python
+from qiskit.circuit.library import zz_feature_map
 
 data = [0.1, 0.2]
 
-zz_feature_map_reference = ZZFeatureMap(feature_dimension=2, reps=2)
+# Construir mapa de características ZZ de 2 qubits y asignar el vector de datos
+zz_feature_map_reference = zz_feature_map(feature_dimension=2, reps=2)
 zz_feature_map_reference = zz_feature_map_reference.assign_parameters(data)
 zz_feature_map_reference.decompose().draw("mpl")
 ```
-## Resumen
-Elegir el estado de referencia adecuado es crucial en los algoritmos variacionales cuánticos, ya que puede reducir las iteraciones necesarias para encontrar la solución óptima, mejorando así la eficiencia. Los tipos de estados de referencia incluyen:
 
-- **Estado predeterminado**: Comienza desde el estado base $|0\rangle^{\otimes n}$.
-- **Estado clásico**: Utiliza configuraciones de estados base clásicos, como $|001\rangle$.
-- **Estado cuántico**: Emplea configuraciones complejas que incluyen superposición y entrelazamiento.
-- **Estado específico para aplicaciones**: Estado adaptado para una aplicación particular, como los mapas de características en Quantum Machine Learning.
+---
 
-Elegir el estado de referencia adecuado ofrece una ventaja significativa en términos de rendimiento y precisión del algoritmo, y resulta fundamental para optimizar los recursos cuánticos.
+## Esquema del circuito hasta esta etapa
+
+En el flujo completo de un algoritmo variacional, la preparación del estado de referencia constituye el primer bloque unitario $U_R$:
+
+<div align="center">
+<img src="src/reference-circuit.svg" width="60%" alt="Circuito del operador de referencia U_R">
+</div>
+
+*Figura 2. Primera etapa del circuito variacional: aplicación del operador no parametrizado $U_R$ sobre $|0\rangle$.*
+
+| Tipo de estado de referencia | Operador $U_R$ | Ejemplo | Uso habitual |
+| --- | --- | --- | --- |
+| Predeterminado | $I$ | $\|000\rangle$ | Sin conocimiento previo del problema |
+| Clásico | Puertas $X$ | $\|001\rangle$ | Inicialización desde soluciones clásicas o Hartree-Fock |
+| Cuántico | $H$, `CX`, rotaciones fijas | $\frac{1}{\sqrt{2}}(\|100\rangle + \|111\rangle)$ | Estados superpuestos o entrelazados |
+| Específico de aplicación | *Feature map* o circuito de dominio | `zz_feature_map(x)` | Codificación de datos en QML o química cuántica |
+
+### Referencias
+
+* IBM Quantum Learning: [Variational Algorithm Design - Reference states](https://quantum.cloud.ibm.com/learning/en/courses/variational-algorithm-design/reference-states)
